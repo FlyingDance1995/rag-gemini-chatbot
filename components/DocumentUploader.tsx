@@ -35,6 +35,8 @@ export default function DocumentUploader() {
   const [showDetail, setShowDetail] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [tooltipIndex, setTooltipIndex] = useState<number | null>(null);
+  const [limitWarning, setLimitWarning] = useState<string | null>(null);
+  const [sizeWarning, setSizeWarning] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
@@ -47,12 +49,32 @@ export default function DocumentUploader() {
   }, [tooltipIndex]);
 
   function addFiles(newFiles: FileList | File[]) {
-    if (uploading) return; // block khi đang upload
+    if (uploading) return;
+    const MAX_FILE_BYTES = 10 * 1024 * 1024;
     const arr = Array.from(newFiles);
+
+    // Tách file quá lớn ra khỏi danh sách ngay lập tức
+    const oversized = arr.filter((f) => f.size > MAX_FILE_BYTES);
+    const valid = arr.filter((f) => f.size <= MAX_FILE_BYTES);
+
+    if (oversized.length > 0) {
+      setSizeWarning(
+        `${oversized.length} file vượt giới hạn 10MB và không được thêm vào: ${oversized.map((f) => f.name).join(", ")}.`
+      );
+    } else {
+      setSizeWarning(null);
+    }
+
     setSelectedFiles((prev) => {
       const existing = new Set(prev.map((f) => f.name + f.size));
-      const filtered = arr.filter((f) => !existing.has(f.name + f.size));
-      return [...prev, ...filtered].slice(0, 10);
+      const filtered = valid.filter((f) => !existing.has(f.name + f.size));
+      const merged = [...prev, ...filtered];
+      if (merged.length > 10) {
+        setLimitWarning(`Chỉ được upload tối đa 10 file. ${merged.length - 10} file cuối đã bị bỏ qua.`);
+        return merged.slice(0, 10);
+      }
+      setLimitWarning(null);
+      return merged;
     });
     setResults([]);
     setShowDetail(false);
@@ -66,6 +88,8 @@ export default function DocumentUploader() {
     setSelectedFiles([]);
     setResults([]);
     setShowDetail(false);
+    setLimitWarning(null);
+    setSizeWarning(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -242,6 +266,22 @@ export default function DocumentUploader() {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Cảnh báo file quá lớn */}
+        {sizeWarning && (
+          <div className="flex items-start gap-2 px-3 py-2.5 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+            <span className="flex-shrink-0 mt-0.5">🚫</span>
+            <span>{sizeWarning}</span>
+          </div>
+        )}
+
+        {/* Cảnh báo vượt giới hạn file */}
+        {limitWarning && (
+          <div className="flex items-start gap-2 px-3 py-2.5 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
+            <span className="flex-shrink-0 mt-0.5">⚠️</span>
+            <span>{limitWarning}</span>
           </div>
         )}
 
