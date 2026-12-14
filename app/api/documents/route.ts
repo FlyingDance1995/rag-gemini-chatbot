@@ -59,7 +59,8 @@ export async function POST(req: NextRequest) {
   let formData: FormData;
   try {
     formData = await req.formData();
-  } catch {
+  } catch (err) {
+    console.error("formData() parse error:", err);
     return NextResponse.json({ error: "Invalid form data" }, { status: 400 });
   }
 
